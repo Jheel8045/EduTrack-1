@@ -1,13 +1,13 @@
 import React, { useState } from "react";
-import axios from "axios";
 import "./App.css";
 
-function CSVUpload() {
+function CSVUpload({ backendUrl }) {
   const [file, setFile] = useState(null);
   const [message, setMessage] = useState("");
 
   const handleFileChange = (e) => {
     setFile(e.target.files[0]);
+    setMessage("");
   };
 
   const handleUpload = async (e) => {
@@ -21,21 +21,29 @@ function CSVUpload() {
     formData.append("file", file);
 
     try {
-      const response = await axios.post("https://edutrack-backend-pkbq.onrender.com/predict_csv", formData, {
-  responseType: "blob",
-});
+      const response = await fetch(`${backendUrl}/predict_csv`, {
+        method: "POST",
+        body: formData,
+      });
 
+      const data = await response.json();
 
-      if (response.data.download_url) {
-        // Create a link to download the new file
+      if (data.error) {
+        setMessage(`❌ ${data.error}`);
+        return;
+      }
+
+      setMessage(data.message || "✅ File processed successfully!");
+
+      // Trigger download automatically
+      if (data.download_url) {
         const link = document.createElement("a");
-        link.href = response.data.download_url;
+        link.href = data.download_url;
         link.setAttribute("download", "predicted_output.csv");
         document.body.appendChild(link);
         link.click();
+        link.remove();
       }
-
-      setMessage(response.data.message || "✅ File processed successfully!");
     } catch (err) {
       console.error(err);
       setMessage("❌ Error uploading file.");
@@ -46,17 +54,10 @@ function CSVUpload() {
     <div className="csv-upload">
       <h2>📁 Upload Student Data (CSV)</h2>
       <form onSubmit={handleUpload}>
-        <input
-          type="file"
-          accept=".csv"
-          onChange={handleFileChange}
-          className="csv-input"
-        />
-        <button type="submit" className="csv-btn">
-          Upload & Predict
-        </button>
+        <input type="file" accept=".csv" onChange={handleFileChange} />
+        <button type="submit">Upload & Predict</button>
       </form>
-      <p className="csv-message">{message}</p>
+      {message && <p>{message}</p>}
     </div>
   );
 }
